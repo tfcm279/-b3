@@ -53,7 +53,7 @@ local ya = {
 }
 
 WindUI:AddTheme(ya)
-WindUI:SetTheme(ya.Name)
+WindUI:SetTheme("几把色")
 
 local currentTheme = table.clone(ya)
 
@@ -61,11 +61,14 @@ local function applyTheme(patch)
     for k, v in pairs(patch) do
         currentTheme[k] = v
     end
+    currentTheme.Name = "几把色"
     WindUI:AddTheme(currentTheme)
-    WindUI:SetTheme(currentTheme.Name)
+    WindUI:SetTheme("几把色")
 end
 
-pcall(function()
-    Window:SetBackgroundImage("https://fastly.jsdelivr.net/gh/tfcm279/-b3@main/image_download_1796459938760.jpg")
+if Window.SetBackgroundImage then
+    Window:SetBackgroundImage("https://raw.githubusercontent.com/tfcm279/-b3/refs/heads/main/image_download_1796459938760.jpg")
+end
+if Window.SetBackgroundImageTransparency then
     Window:SetBackgroundImageTransparency(0.45)
-end)
+end
