@@ -53,7 +53,8 @@ local ya = {
 }
 
 WindUI:AddTheme(ya)
-WindUI:SetTheme("几把色")
+WindUI:SetTheme(ya.Name)
+
 local currentTheme = table.clone(ya)
 
 local function applyTheme(patch)
@@ -61,7 +62,10 @@ local function applyTheme(patch)
         currentTheme[k] = v
     end
     WindUI:AddTheme(currentTheme)
-    WindUI:SetTheme("YA Neon Purple")
+    WindUI:SetTheme(currentTheme.Name)
 end
-Window:SetBackgroundImage("https://raw.githubusercontent.com/tfcm279/-b3/refs/heads/main/image_download_1796459938760.jpg")
-Window:SetBackgroundImageTransparency(0.45)
+
+pcall(function()
+    Window:SetBackgroundImage("https://fastly.jsdelivr.net/gh/tfcm279/-b3@main/image_download_1796459938760.jpg")
+    Window:SetBackgroundImageTransparency(0.45)
+end)
