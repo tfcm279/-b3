@@ -1,307 +1,200 @@
-
-local WindUI = loadstring(game:HttpGet("https://github.com/Footagesus/WindUI/releases/latest/download/main.lua"))()
 local RunService = game:GetService("RunService")
-local Players    = game:GetService("Players")
+local WindUI = loadstring(game:HttpGet("https://github.com/Footagesus/WindUI/releases/latest/download/main.lua"))()
+local YA = loadstring(game:HttpGet("https://raw.githubusercontent.com/tfcm279/-b3/refs/heads/main/%E4%BF%A1%E6%81%AF%E5%8D%A19178.lua"))()
 
-local COIN_URL  = "https://raw.githubusercontent.com/tfcm279/-b3/main/%E6%96%87%E5%AD%97%20(1).png"
-local COIN_FILE = "duck_coin_text_v2.png"
-local IMG_SCALE = 1
-local DEBUG     = true
+local ya = {
+    Name = "几把色",
+    Background = Color3.fromHex("13061F"),
+    PanelBackground = Color3.fromHex("1D0B30"),
+    LabelBackground = Color3.fromHex("271042"),
+    ElementBackground = Color3.fromHex("2E154D"),
+    TabBackground = Color3.fromHex("1D0B30"),
+    TabBackgroundHover = Color3.fromHex("38185C"),
+    TabBackgroundActive = Color3.fromHex("3A1566"),
+    Accent = Color3.fromHex("E63BFF"),
+    Primary = Color3.fromHex("9D5CFF"),
+    Button = Color3.fromHex("E63BFF"),
+    Toggle = Color3.fromHex("D936FF"),
+    Slider = Color3.fromHex("E03EFF"),
+    Checkbox = Color3.fromHex("D936FF"),
+    Text = Color3.fromHex("FAF0FF"),
+    Placeholder = Color3.fromHex("6E4F8F"),
+    Icon = Color3.fromHex("B999D9"),
+    Outline = Color3.fromHex("5A2A8A"),
+    Dialog = Color3.fromHex("1D0B30"),
+    ShadowDark = Color3.fromHex("000000"),
+    ShadowLight = Color3.fromHex("3A1B5C"),
+    ShadowTransparency = 0.7,
+    Elevation = 6,
+    Inset = 3,
+}
 
-local gradientSequence = ColorSequence.new({
-    ColorSequenceKeypoint.new(0,   Color3.fromRGB(0, 0, 0)),
-    ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 215, 0)),
-    ColorSequenceKeypoint.new(1,   Color3.fromRGB(0, 0, 0))
-})
-
-local activeGradients = {}
-local rotation        = 0
-local coinConnection  = nil
-local currentDisplay  = nil
-
-local function log(...) if DEBUG then print("[Coin]", ...) end end
-local function warnLog(...) warn("[Coin]", ...) end
-
-local function getCoinAsset()
-    local ok, res = pcall(function()
-        return toAsset(COIN_URL, COIN_FILE)
-    end)
-    if not ok then warnLog("toAsset 报错:", res) return nil end
-    if not res then warnLog("toAsset 返回 nil") return nil end
-    log("coinAsset =", res)
-    return res
-end
-
-local function applyGradient(obj)
-    if not obj then return end
-    local uiGradient = obj:FindFirstChildOfClass("UIGradient")
-    if not uiGradient then
-        uiGradient = Instance.new("UIGradient")
-        uiGradient.Parent = obj
-    end
-    uiGradient.Color = gradientSequence
-    if obj:IsA("TextLabel") then
-        obj.TextColor3 = Color3.new(1, 1, 1)
-    elseif obj:IsA("ImageLabel") then
-        obj.ImageColor3 = Color3.new(1, 1, 1)
-    elseif obj:IsA("UIStroke") then
-        obj.Color = Color3.new(1, 1, 1)
-    end
-    table.insert(activeGradients, uiGradient)
-end
-
-local function unclipChain(obj)
-    local p = obj
-    while p and p ~= game do
-        if p:IsA("GuiObject") then
-            if p.ClipsDescendants then
-                log("关闭裁剪:", p:GetFullName())
-            end
-            p.ClipsDescendants = false
-        end
-        p = p.Parent
-    end
-end
-
-local function getCoinsDisplay()
-    local player = Players.LocalPlayer
-    if not player then return nil end
-    local ok, result = pcall(function()
-        local menu = player.PlayerGui:WaitForChild("MenuGui", 5)
-        if not menu then return nil end
-        local topRight = menu:WaitForChild("TopRight", 3)
-        if not topRight then return nil end
-        local coinsFrame = topRight:WaitForChild("CoinsFrame", 3)
-        if not coinsFrame then return nil end
-        return coinsFrame:WaitForChild("CoinsDisplay", 3)
-    end)
-    if ok and result then
-        log("找到 CoinsDisplay:", result:GetFullName())
-        return result
-    end
-    warnLog("标准路径没找到，深度搜索 PlayerGui...")
-    for _, d in ipairs(player.PlayerGui:GetDescendants()) do
-        if d:IsA("GuiObject") and d.Name == "CoinsDisplay" then
-            log("兜底找到:", d:GetFullName())
-            return d
-        end
-    end
-    return nil
-end
-
-local function scaleUp(imgLabel)
-    if not imgLabel or not imgLabel:IsA("ImageLabel") then return end
-    local uiScale = imgLabel:FindFirstChildOfClass("UIScale")
-    if not uiScale then
-        uiScale = Instance.new("UIScale")
-        uiScale.Parent = imgLabel
-    end
-    uiScale.Scale = IMG_SCALE
-    imgLabel.ZIndex = math.max(imgLabel.ZIndex, 10)
-end
-
-local function applyCoinEffect()
-    local ok, err = pcall(function()
-        local CoinsDisplay = getCoinsDisplay()
-        if not CoinsDisplay then
-            warnLog("没找到 CoinsDisplay")
-            return
-        end
-        currentDisplay = CoinsDisplay
-        unclipChain(CoinsDisplay)
-        CoinsDisplay.ClipsDescendants = false
-        activeGradients = {}
-        local coinAsset = getCoinAsset()
-        local imgCount, txtCount = 0, 0
-        for _, d in ipairs(CoinsDisplay:GetDescendants()) do
-            if d:IsA("ImageLabel") then
-                imgCount = imgCount + 1
-                d.ClipsDescendants = false
-                if coinAsset then
-                    d.Image = coinAsset
-                    d.ScaleType = Enum.ScaleType.Fit
-                    log("替换图片:", d:GetFullName())
-                else
-                    warnLog("coinAsset 为 nil，保留原图:", d:GetFullName())
-                end
-                scaleUp(d)
-                applyGradient(d)
-            elseif d:IsA("TextLabel") then
-                txtCount = txtCount + 1
-                applyGradient(d)
-            end
-            local stroke = d:FindFirstChildOfClass("UIStroke")
-            if stroke then
-                stroke.LineJoinMode = Enum.LineJoinMode.Round
-                applyGradient(stroke)
-            end
-        end
-        log(("CoinsDisplay 内: ImageLabel=%d, TextLabel=%d"):format(imgCount, txtCount))
-        if not CoinsDisplay:FindFirstChildOfClass("UICorner") then
-            local corner = Instance.new("UICorner")
-            corner.CornerRadius = UDim.new(0, 8)
-            corner.Parent = CoinsDisplay
-        end
-        local frameStroke = CoinsDisplay:FindFirstChildOfClass("UIStroke")
-        if not frameStroke then
-            frameStroke = Instance.new("UIStroke")
-            frameStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-            frameStroke.Thickness = 3
-            frameStroke.Parent = CoinsDisplay
-        end
-        frameStroke.LineJoinMode = Enum.LineJoinMode.Round
-        applyGradient(frameStroke)
-    end)
-    if not ok then
-        warnLog("applyCoinEffect 报错:", err)
-        return false
-    end
-    return currentDisplay ~= nil
-end
-
-local function startAnimation()
-    if coinConnection then return end
-    coinConnection = RunService.RenderStepped:Connect(function(dt)
-        rotation = (rotation + dt * 100) % 360
-        for i = #activeGradients, 1, -1 do
-            local g = activeGradients[i]
-            if g and g.Parent then
-                g.Rotation = rotation
-            else
-                table.remove(activeGradients, i)
-            end
-        end
-    end)
-end
-
-task.spawn(function()
-    applyCoinEffect()
-    startAnimation()
-    local waited = 0
-    while not currentDisplay and waited < 30 do
-        task.wait(1)
-        waited = waited + 1
-        if applyCoinEffect() then startAnimation() end
-    end
-end)
-
-Players.LocalPlayer.CharacterAdded:Connect(function()
-    task.wait(2)
-    if applyCoinEffect() then startAnimation() end
-end)
-local DUCK_ICON
-do
-    local url = "https://cdn.jsdelivr.net/gh/tfcm279/-b3@e832fbe27145908f15ec63cff2932544254c077d/%E9%B8%AD.png"
-    local ok, res = pcall(toAsset, url, "duck_icon.png")
-    if not ok then
-        ok, res = pcall(toAsset, url)
-    end
-    if ok and res then
-        DUCK_ICON = res
-    else
-        warn("[Coin] DUCK_ICON toAsset 失败: " .. tostring(res))
-    end
-end
-WindUI:SetFont("BuilderSans")
-WindUI:AddTheme({
-    Name = "鸭",
-    Background = WindUI:Gradient({
-        ["0"]   = { Color = Color3.fromHex("#F5C518"), Transparency = 0 },
-        ["100"] = { Color = Color3.fromHex("#8B6914"), Transparency = 0 },
-    }, { Rotation = 0 }),
-    WindowBackground = WindUI:Gradient({
-        ["0"]   = { Color = Color3.fromHex("#E0B020"), Transparency = 0 },
-        ["100"] = { Color = Color3.fromHex("#6B4F10"), Transparency = 0 },
-    }, { Rotation = 0 }),
-    Text = Color3.fromHex("#000000"),
-    Placeholder = Color3.fromHex("#333333"),
-    Icon = Color3.fromHex("#000000"),
-    Accent = Color3.fromHex("#EAB308"),
-    BackgroundTransparency = 0,
-    Outline = Color3.fromHex("#2A2A2E"),
-    Hover = Color3.fromHex("#FACC15"),
-    WindowShadow = Color3.fromHex("#000000"),
-    DialogBackground = Color3.fromHex("#161618"),
-    DialogBackgroundTransparency = 0,
-    DialogTitle = Color3.fromHex("#000000"),
-    DialogContent = Color3.fromHex("#000000"),
-    DialogIcon = Color3.fromHex("#000000"),
-    WindowTopbarButtonIcon = Color3.fromHex("#000000"),
-    WindowTopbarTitle = Color3.fromHex("#000000"),
-    WindowTopbarAuthor = Color3.fromHex("#333333"),
-    WindowTopbarIcon = Color3.fromHex("#000000"),
-    TabBackground = Color3.fromHex("#1F1F23"),
-    TabTitle = Color3.fromHex("#000000"),
-    TabIcon = Color3.fromHex("#000000"),
-    ElementBackground = Color3.fromHex("#18181B"),
-    ElementTitle = Color3.fromHex("#000000"),
-    ElementDesc = Color3.fromHex("#333333"),
-    ElementIcon = Color3.fromHex("#000000"),
-    PopupBackground = Color3.fromHex("#161618"),
-    PopupBackgroundTransparency = 0,
-    PopupTitle = Color3.fromHex("#000000"),
-    PopupContent = Color3.fromHex("#000000"),
-    PopupIcon = Color3.fromHex("#000000"),
-    Toggle = Color3.fromHex("#27272A"),
-    ToggleBar = Color3.fromHex("#EAB308"),
-    Checkbox = Color3.fromHex("#3F3F46"),
-    CheckboxIcon = Color3.fromHex("#000000"),
-    Slider = Color3.fromHex("#27272A"),
-    SliderThumb = Color3.fromHex("#EAB308"),
-})
+WindUI:AddTheme(ya)
+WindUI:SetTheme("几把色")
+WindUI.TransparencyValue = 0.85
 
 local Window = WindUI:CreateWindow({
-    Title = "鸭脚本",
-    Icon = DUCK_ICON or "duck",
-    Author = "我是给",
+    Title = "YA脚本汉化中心",
+    Author = "BX",
+    Icon = "https://raw.githubusercontent.com/tfcm279/-b3/refs/heads/main/%E7%BB%84%202026-12-31T20.32.31.png",
+    IconSize = 40, 
     Folder = "MySuperHub",
-    Size = UDim2.fromOffset(580, 460),
+    Theme = "几把色",
+    Size = UDim2.fromOffset(520, 400),
     MinSize = Vector2.new(560, 350),
     MaxSize = Vector2.new(850, 560),
     ToggleKey = Enum.KeyCode.LeftShift,
-    Theme = "鸭",
+    Transparent = true,
     Resizable = true,
     SideBarWidth = 200,
-    BackgroundImageTransparency = 0.42,
+    Background = "https://raw.githubusercontent.com/tfcm279/-b3/refs/heads/main/image_download_1796459938760.jpg",
+    BackgroundImageTransparency = 0.55,
     HideSearchBar = false,
-    ScrollBarEnabled = true,
-    User = {
-        Enabled = true,
-        Anonymous = false,
-        Callback = function() print("clicked") end,
-    },
+    ScrollBarEnabled = false,
 })
-Window:SetIconSize(42)
+
+Window:ToggleTransparency(true)
+
 Window:EditOpenButton({
-    Title = "鸭脚本",
-    Icon = DUCK_ICON or "duck",
-    Size = UDim2.fromOffset(64, 64),
-    CornerRadius = UDim.new(16, 0),
-    StrokeThickness = 4,
-    Color = ColorSequence.new(
-        Color3.fromHex("F5C518"),
-        Color3.fromHex("8B6914")
-    ),
-    OnlyMobile = false,
+    Title = "YA脚本",
+    Icon = "https://raw.githubusercontent.com/tfcm279/-b3/refs/heads/main/%E7%BB%84%202026-12-31T20.32.31.png",
+    IconSize = 40, 
+    CornerRadius = UDim.new(0, 16),
+    StrokeThickness = 3.5,
+    Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Color3.fromHex("FF85F5")),
+        ColorSequenceKeypoint.new(0.5, Color3.fromHex("9D5CFF")),
+        ColorSequenceKeypoint.new(1, Color3.fromHex("5CA8FF")),
+    }),
     Enabled = true,
     Draggable = true,
 })
 
-Window:Tag({
-    Title = "一些是借助ai来完成的（我很懒）",
-    Icon = "github",
-    Color = Color3.fromHex("#000000"),
-    TextColor = Color3.fromHex("#FFFFFF"),
-    Radius = 100,
+local FlowTheme = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromHex("E63BFF")),
+    ColorSequenceKeypoint.new(0.35, Color3.fromHex("FF85F5")),
+    ColorSequenceKeypoint.new(0.7, Color3.fromHex("5CA8FF")),
+    ColorSequenceKeypoint.new(1, Color3.fromHex("E63BFF")),
 })
 
-Window:Tag({
-    Title = "BX制作",
-    Icon = "github",
-    Color = Color3.fromHex("#000000"),
-    TextColor = Color3.fromHex("#FFFFFF"),
-    Radius = 100,
+local function createBorder(frame)
+    if not frame or frame:FindFirstChild("FlowBorder") then
+        return
+    end
+    local stroke = Instance.new("UIStroke")
+    stroke.Name = "FlowBorder"
+    stroke.Thickness = 2
+    stroke.Color = Color3.new(1, 1, 1)
+    stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    stroke.LineJoinMode = Enum.LineJoinMode.Round
+    stroke.Parent = frame
+
+    local grad = Instance.new("UIGradient")
+    grad.Name = "StreamEffect"
+    grad.Color = FlowTheme
+    grad.Parent = stroke
+
+    RunService.Heartbeat:Connect(function()
+        if not stroke.Parent then
+            return
+        end
+        grad.Rotation = (tick() * 110) % 360
+    end)
+end
+
+local function createTextGradient(label)
+    if not label or (not label:IsA("TextLabel") and not label:IsA("TextButton")) then
+        return
+    end
+
+    label.RichText = false
+    label.TextColor3 = Color3.new(1, 1, 1)
+
+    local grad = label:FindFirstChildOfClass("UIGradient")
+    if not grad then
+        grad = Instance.new("UIGradient")
+        grad.Parent = label
+    end
+
+    local cLeft = Color3.fromHex("9E1B68")
+    local cMid = Color3.fromHex("B619B8")
+    local cRight = Color3.fromHex("8C00FF")
+
+    grad.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, cLeft),
+        ColorSequenceKeypoint.new(0.5, cMid),
+        ColorSequenceKeypoint.new(1, cRight),
+    })
+    grad.Rotation = 0
+    grad.Offset = Vector2.new(0, 0)
+
+    RunService.Heartbeat:Connect(function()
+        if not grad.Parent then
+            return
+        end
+        local wave = math.sin(tick() * 1.8) * 0.08
+        grad.Offset = Vector2.new(wave, 0)
+    end)
+end
+
+task.spawn(function()
+    task.wait(0.3)
+    local main = Window.UIElements and Window.UIElements.Main
+    if not main then
+        return
+    end
+
+    createBorder(main)
+
+    local openBtn = Window.OpenButton or WindUI.OpenButton
+    if type(openBtn) == "table" then
+        openBtn = openBtn.Main or openBtn.Button or openBtn.Frame or openBtn.Instance
+    end
+    if not openBtn and WindUI.ScreenGui then
+        openBtn = WindUI.ScreenGui:FindFirstChild("OpenButton", true)
+    end
+    createBorder(openBtn)
+
+    for _, d in ipairs(main:GetDescendants()) do
+        if d:IsA("TextLabel") and d.Text == "YA脚本" then
+            createTextGradient(d)
+            break
+        end
+    end
+end)
+
+local a = Window:Tab({
+    Title = "信息",
+    Icon = "solar:info-circle-bold",
 })
+    a:Paragraph({
+    Title = "YA主群",
+    Desc = "1102147746",
+    ImageSize = 20, 
+    Buttons = {
+        {
+            Title = "复制",
+            Icon = "copy", --图标
+            Variant = "Tertiary",
+            Callback = function()
+                if setclipboard then
+                    setclipboard("1102147746")
+                    WindUI:Notify({
+                        Title = "已复制QQ群号",
+                        Content = "",
+                        Duration = 5
+                    })
+                else
+                    WindUI:Notify({
+                        Title = "错误",
+                        Content = "",
+                        Duration = 5
+                    })
+                end
+            end
+             }
+           }
+        })
 
 local NB = Window:Tab({
     Title = "FTAP脚本汉化",
